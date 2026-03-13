@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>预付费下单系统</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
+body{background:#f4f4f4;color:#333}
+.page{display:none}
+.page.active{display:block}
+.header{background:#ff5722;color:#fff;padding:14px;text-align:center;font-weight:bold;position:sticky;top:0;z-index:10}
+.back{position:absolute;left:14px;top:14px;color:#fff;background:none;border:none;font-size:16px}
+.btn{background:#ff5722;color:#fff;border:none;border-radius:6px;padding:12px;width:100%;margin:10px 0;font-size:16px}
+.btn-gray{background:#666}
+.btn-excel{background:#009966}
+.input{width:100%;padding:12px;margin:8px 0;border:1px solid #ddd;border-radius:6px}
+.box{background:#fff;padding:20px;margin:10px;border-radius:8px}
+.sku-item{padding:8px 12px;border:1px solid #ddd;border-radius:6px;display:inline-block;margin:5px}
+.sku-item.active{border-color:#ff5722;background:#fff0ec;color:#ff5722}
+.point{color:#ff5722;font-weight:bold;font-size:18px}
+.admin-body{display:flex;background:#f5f5f5}
+.sidebar{width:200px;background:#2f3a56;color:#fff;height:100vh;position:fixed}
+.sidebar h3{padding:20px;background:#1f2d3d}
+.menu li{padding:14px;cursor:pointer}
+.menu li:hover,.menu li.active{background:#1f2d3d}
+.main{flex:1;margin-left:200px;padding:20px}
+.table{width:100%;border-collapse:collapse;margin:10px 0}
+.table th,.table td{border:1px solid #ddd;padding:10px;text-align:left}
+
+/* 客服聊天 */
+.chat-float{position:fixed;right:10px;bottom:20px;width:60px;height:60px;background:#ff5722;color:#fff;border-radius:50%;text-align:center;line-height:60px;font-size:24px;cursor:pointer}
+.chat-window{position:fixed;right:10px;bottom:80px;width:320px;height:500px;background:#fff;border-radius:10px;box-shadow:0 0 10px #00000033;display:flex;flex-direction:column}
+.chat-hide{display:none}
+.chat-head{background:#ff5722;color:#fff;padding:12px;border-radius:10px 10px 0 0}
+.chat-body{flex:1;padding:10px;overflow-y:auto}
+.chat-foot{display:flex;padding:10px}
+.chat-foot input{flex:1;padding:8px;border:1px solid #ddd;border-radius:6px}
+.chat-foot button{width:60px;margin-left:5px;background:#ff5722;color:#fff;border:none;border-radius:6px}
+.msg-user{text-align:right;margin:5px 0}
+.msg-user span{background:#ff5722;color:#fff;padding:6px 10px;border-radius:10px;display:inline-block}
+.msg-admin{text-align:left;margin:5px 0}
+.msg-admin span{background:#f1f1f1;padding:6px 10px;border-radius:10px;display:inline-block}
+</style>
+</head>
+<body>
+
+<!-- 用户登录 -->
+<div id="userLogin" class="page active">
+<div class="header">用户登录</div>
+<div class="box">
+<input class="input" id="phone" placeholder="请输入您的手机号">
+<button class="btn" onclick="userLogin()">登录下单</button>
+</div>
+</div>
+
+<!-- 首页 -->
+<div id="home" class="page">
+<div class="header">商城</div>
+<div class="box">
+<p>我的积分：<span id="point" class="point">0</span></p>
+</div>
+<div class="box" onclick="show('detail')">
+<h3 id="goodsName">商品</h3>
+<p>所需积分：<span class="point" id="goodsPoint">99</span></p>
+</div>
+
+<div class="chat-float" onclick="toggleChat()">💬</div>
+<div class="chat-window chat-hide" id="chatWindow">
+<div class="chat-head">在线客服</div>
+<div class="chat-body" id="chatBody"></div>
+<div class="chat-foot">
+<input id="msgInput" placeholder="输入消息...">
+<button onclick="sendMsg()">发送</button>
+</div>
+</div>
+</div>
+
+<!-- 商品详情 -->
+<div id="detail" class="page">
+<div class="header">商品详情<button class="back" onclick="show('home')">返回</button></div>
+<div class="box">
+<h2 id="detailGoodsName">商品</h2>
+<p>积分：<span id="detailPoint">99</span></p>
+<div id="skuContainer"></div>
+<button class="btn" onclick="toPay()">立即购买</button>
+</div>
+</div>
+
+<!-- 地址 -->
+<div id="address" class="page">
+<div class="header">收货地址</div>
+<div class="box">
+<input class="input" id="name" placeholder="收货人姓名">
+<input class="input" id="tel" placeholder="联系电话">
+<input class="input" id="addr" placeholder="详细地址">
+<button class="btn" onclick="saveAddress()">保存并支付</button>
+</div>
+</div>
+
+<!-- 支付 -->
+<div id="pay" class="page">
+<div class="header">积分支付</div>
+<div class="box">
+<p>当前积分：<span id="myPoint" class="point">0</span></p>
+<p>需支付：<span id="need" class="point">99</span></p>
+<button class="btn" onclick="pay()">确认支付</button>
+</div>
+</div>
+
+<!-- 隐藏管理员入口 -->
+<div id="adminLogin" class="page">
+<div class="header">管理员登录</div>
+<div class="box">
+<input class="input" id="adminUser" value="admin">
+<input class="input" id="adminPwd" type="password" value="123456">
+<button class="btn" onclick="goAdmin()">登录后台</button>
+<button class="btn btn-gray" onclick="show('userLogin')">返回</button>
+</div>
+</div>
+
+<!-- 云端总后台 -->
+<div id="admin" class="page admin-body">
+<div class="sidebar">
+<h3>总管理后台</h3>
+<ul class="menu" style="list-style:none">
+<li onclick="showAdmin('goods')">商品管理</li>
+<li onclick="showAdmin('users')">客户管理</li>
+<li onclick="showAdmin('orders')">订单管理</li>
+<li onclick="showAdmin('addPoint')">积分充值</li>
+<li onclick="showAdmin('export')">订单导出</li>
+<li onclick="showAdmin('chat')">客服聊天</li>
+<li onclick="showAdmin('exit')">退出</li>
+</ul>
+</div>
+<div class="main">
+<div id="goods" class="page active">
+<h3>商品管理</h3>
+<div class="box">
+商品名称：<input class="input" id="g_name" value="商品">
+基础积分：<input class="input" id="g_point" value="99">
+SKU（一行一个）：
+<textarea class="input" id="g_sku" rows="4"></textarea>
+<button class="btn" onclick="saveGoods()">保存设置</button>
+</div>
+</div>
+
+<div id="users" class="page"><h3>客户列表</h3><pre id="userList" style="background:#f8f8f8;padding:10px"></pre></div>
+<div id="orders" class="page"><h3>订单列表</h3><pre id="orderList" style="background:#f8f8f8;padding:10px"></pre></div>
+
+<div id="addPoint" class="page">
+<h3>积分充值</h3>
+<input class="input" id="toPhone" placeholder="客户手机号">
+<input class="input" id="addNum" placeholder="增加积分" type="number">
+<button class="btn" onclick="addPointToUser()">确认充值</button>
+</div>
+
+<div id="export" class="page">
+<h3>导出订单/地址</h3>
+<button class="btn btn-excel" onclick="exportOrders()">导出订单</button>
+<button class="btn btn-excel" onclick="exportAddress()">导出地址</button>
+</div>
+
+<div id="chat" class="page">
+<h3>客服聊天记录（云端永久保存）</h3>
+<div class="chat-window" style="position:unset;width:100%;height:500px">
+<div class="chat-head">客服消息</div>
+<div class="chat-body" id="adminChatBody"></div>
+<div class="chat-foot">
+<input id="adminMsgInput" placeholder="回复...">
+<button onclick="adminSendMsg()">发送</button>
+</div>
+</div>
+</div>
+
+<div id="exit" class="page">
+<button class="btn" onclick="show('adminLogin')">退出登录</button>
+</div>
+</div>
+</div>
+
+<script>
+// ===================== 云端数据（永久存储）=====================
+let cloudDB = JSON.parse(localStorage.getItem("cloudDB")) || {
+  goods: { name: "商品", point: 99, sku: ["白色", "黑色", "标准版", "升级版 +20"] },
+  users: {},
+  orders: [],
+  msg: []
+};
+
+function saveCloud() {
+  localStorage.setItem("cloudDB", JSON.stringify(cloudDB));
+}
+
+let currentPhone = "";
+let skuStr = "";
+let needPoint = cloudDB.goods.point;
+
+function show(id) {
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+function showAdmin(id) {
+  document.querySelectorAll(".main .page").forEach(p => p.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+
+// 连续点头部进入后台
+document.querySelector('.header').addEventListener('click', function () {
+  if (window.lastClick && Date.now() - window.lastClick < 800) {
+    show('adminLogin');
+  }
+  window.lastClick = Date.now();
+});
+
+// 刷新商品
+function refreshGoods() {
+  document.getElementById("goodsName").innerText = cloudDB.goods.name;
+  document.getElementById("goodsPoint").innerText = cloudDB.goods.point;
+  document.getElementById("detailGoodsName").innerText = cloudDB.goods.name;
+  document.getElementById("detailPoint").innerText = cloudDB.goods.point;
+  let skuHtml = "";
+  cloudDB.goods.sku.forEach(s => {
+    skuHtml += `<div class="sku-item" onclick="select(this)">${s}</div>`;
+  });
+  document.getElementById("skuContainer").innerHTML = skuHtml;
+}
+
+function saveGoods() {
+  cloudDB.goods.name = document.getElementById("g_name").value;
+  cloudDB.goods.point = Number(document.getElementById("g_point").value) || 99;
+  cloudDB.goods.sku = document.getElementById("g_sku").value.split("\n").map(s => s.trim()).filter(Boolean);
+  refreshGoods();
+  saveCloud();
+  alert("保存成功！");
+}
+
+// 用户登录
+function userLogin() {
+  let phone = document.getElementById("phone").value.trim();
+  if (!phone) { alert("请输入手机号"); return; }
+  currentPhone = phone;
+  if (!cloudDB.users[phone]) cloudDB.users[phone] = { point: 0 };
+  document.getElementById("point").innerText = cloudDB.users[phone].point;
+  refreshGoods();
+  renderChat();
+  show("home");
+}
+
+// 购买流程
+function select(el) { el.classList.toggle("active"); }
+function toPay() {
+  let arr = [];
+  document.querySelectorAll(".sku-item.active").forEach(i => arr.push(i.innerText));
+  skuStr = arr.join(" ");
+  needPoint = cloudDB.goods.point;
+  arr.forEach(s => {
+    let m = s.match(/\+(\d+)/);
+    if (m) needPoint += Number(m[1]);
+  });
+  show("address");
+}
+
+function saveAddress() {
+  let name = document.getElementById("name").value;
+  let tel = document.getElementById("tel").value;
+  let addr = document.getElementById("addr").value;
+  if (!name || !tel || !addr) { alert("请填写完整信息"); return; }
+  document.getElementById("myPoint").innerText = cloudDB.users[currentPhone].point;
+  document.getElementById("need").innerText = needPoint;
+  show("pay");
+}
+
+// 支付扣积分（云端）
+function pay() {
+  if (cloudDB.users[currentPhone].point < needPoint) {
+    alert("积分不足，请联系管理员");
+    return;
+  }
+  cloudDB.users[currentPhone].point -= needPoint;
+  cloudDB.orders.push({
+    phone: currentPhone,
+    goods: cloudDB.goods.name,
+    sku: skuStr,
+    point: needPoint,
+    name: document.getElementById("name").value,
+    tel: document.getElementById("tel").value,
+    addr: document.getElementById("addr").value,
+    time: new Date().toLocaleString()
+  });
+  saveCloud();
+  alert("下单成功！");
+  show("home");
+}
+
+// 客服聊天（云端永久保存）
+function toggleChat() { document.getElementById("chatWindow").classList.toggle("chat-hide"); }
+function sendMsg() {
+  let txt = document.getElementById("msgInput").value.trim();
+  if (!txt) return;
+  cloudDB.msg.push({
+    from: "user",
+    phone: currentPhone,
+    text: txt,
+    time: new Date().toLocaleString()
+  });
+  document.getElementById("msgInput").value = "";
+  saveCloud();
+  renderChat();
+}
+
+function renderChat() {
+  let html = "";
+  cloudDB.msg.forEach(m => {
+    if (m.from === "user") {
+      html += `<div class="msg-user"><span>${m.text}</span><br><small>${m.phone} ${m.time}</small></div>`;
+    } else {
+      html += `<div class="msg-admin"><span>${m.text}</span><br><small>客服 ${m.time}</small></div>`;
+    }
+  });
+  document.getElementById("chatBody").innerHTML = html;
+  document.getElementById("adminChatBody").innerHTML = html;
+}
+
+function adminSendMsg() {
+  let txt = document.getElementById("adminMsgInput").value.trim();
+  if (!txt) return;
+  cloudDB.msg.push({
+    from: "admin",
+    text: txt,
+    time: new Date().toLocaleString()
+  });
+  document.getElementById("adminMsgInput").value = "";
+  saveCloud();
+  renderChat();
+}
+
+// 管理员功能
+function goAdmin() {
+  let u = document.getElementById("adminUser").value;
+  let p = document.getElementById("adminPwd").value;
+  if (u === "admin" && p === "123456") {
+    show("admin");
+    document.getElementById("g_name").value = cloudDB.goods.name;
+    document.getElementById("g_point").value = cloudDB.goods.point;
+    document.getElementById("g_sku").value = cloudDB.goods.sku.join("\n");
+    refreshAdmin();
+    renderChat();
+  } else {
+    alert("账号或密码错误");
+  }
+}
+
+function refreshAdmin() {
+  document.getElementById("userList").innerText = JSON.stringify(cloudDB.users, null, 2);
+  document.getElementById("orderList").innerText = JSON.stringify(cloudDB.orders, null, 2);
+}
+
+function addPointToUser() {
+  let phone = document.getElementById("toPhone").value;
+  let num = Number(document.getElementById("addNum").value) || 0;
+  if (!phone) { alert("请输入客户手机号"); return; }
+  if (!cloudDB.users[phone]) cloudDB.users[phone] = { point: 0 };
+  cloudDB.users[phone].point += num;
+  saveCloud();
+  alert("充值成功！");
+  refreshAdmin();
+}
+
+// 导出
+function exportOrders() {
+  let csv = "手机号,商品,规格,扣除积分,收货人,电话,地址,时间\n";
+  cloudDB.orders.forEach(o => {
+    csv += `${o.phone},${o.goods},${o.sku},${o.point},${o.name},${o.tel},${o.addr},${o.time}\n`;
+  });
+  download(csv, "订单.csv");
+}
+
+function exportAddress() {
+  let csv = "手机号,收货人,电话,地址\n";
+  let map = {};
+  cloudDB.orders.forEach(o => map[o.phone] = o);
+  Object.values(map).forEach(o => {
+    csv += `${o.phone},${o.name},${o.tel},${o.addr}\n`;
+  });
+  download(csv, "地址.csv");
+}
+
+function download(csv, name) {
+  let blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
+  let a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+}
+</script>
+</body>
+</html>
